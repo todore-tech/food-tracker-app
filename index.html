@@ -1,488 +1,412 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
-<html>
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
 <head>
-  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-  <meta http-equiv="Content-Style-Type" content="text/css">
-  <title></title>
-  <meta name="Generator" content="Cocoa HTML Writer">
-  <meta name="CocoaVersion" content="2575.7">
-  <style type="text/css">
-    p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica}
-    p.p2 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica; min-height: 14.0px}
-    p.p3 {margin: 0.0px 0.0px 0.0px 0.0px; text-align: left; font: 12.0px Helvetica}
-    p.p4 {margin: 0.0px 0.0px 0.0px 0.0px; text-align: left; font: 12.0px 'Lucida Grande'}
-    span.s1 {font: 12.0px 'Lucida Grande'}
-    span.s2 {font: 12.0px Helvetica}
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מעקב אחר ארוחות</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f4f8;
+            direction: rtl;
+        }
+    </style>
 </head>
-<body>
-<p class="p1">&lt;!DOCTYPE html&gt;</p>
-<p class="p1">&lt;html lang="he" dir="rtl"&gt;</p>
-<p class="p1">&lt;head&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;meta charset="UTF-8"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;title&gt;<span class="s1">מעקב</span> <span class="s1">אחר</span> <span class="s1">ארוחות</span>&lt;/title&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;script src="https://cdn.tailwindcss.com"&gt;&lt;/script&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;script src="https://cdn.jsdelivr.net/npm/chart.js"&gt;&lt;/script&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;script type="module"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";</p>
-<p class="p1"><span class="Apple-converted-space">        </span>import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";</p>
-<p class="p1"><span class="Apple-converted-space">        </span>import { getFirestore, collection, onSnapshot, doc, addDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";</p>
-<p class="p1"><span class="Apple-converted-space">        </span>import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Set Firebase log level for debugging</p>
-<p class="p1"><span class="Apple-converted-space">        </span>setLogLevel('debug');</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Global variables for Firebase configuration</p>
-<p class="p1"><span class="Apple-converted-space">        </span>const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';</p>
-<p class="p1"><span class="Apple-converted-space">        </span>const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');</p>
-<p class="p1"><span class="Apple-converted-space">        </span>const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>let db;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>let auth;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>let userId = 'anonymous';</p>
-<p class="p1"><span class="Apple-converted-space">        </span>let meals = [];</p>
-<p class="p1"><span class="Apple-converted-space">        </span>let myChart;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Message box and modal elements</p>
-<p class="p1"><span class="Apple-converted-space">        </span>const messageBox = document.getElementById('messageBox');</p>
-<p class="p1"><span class="Apple-converted-space">        </span>const modal = document.getElementById('modal');</p>
-<p class="p1"><span class="Apple-converted-space">        </span>const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');</p>
-<p class="p1"><span class="Apple-converted-space">        </span>const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');</p>
-<p class="p1"><span class="Apple-converted-space">        </span>let mealToDeleteId = null;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Show a message to the user</p>
-<p class="p1"><span class="Apple-converted-space">        </span>function showMessage(message, type = 'success') {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>messageBox.textContent = message;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>messageBox.className = `p-3 rounded-md text-center shadow-md mb-4 ${type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>messageBox.style.display = 'block';</p>
-<p class="p1"><span class="Apple-converted-space">            </span>setTimeout(() =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>messageBox.style.display = 'none';</p>
-<p class="p1"><span class="Apple-converted-space">            </span>}, 3000);</p>
-<p class="p1"><span class="Apple-converted-space">        </span>}</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Show delete confirmation modal</p>
-<p class="p1"><span class="Apple-converted-space">        </span>function showDeleteModal(docId) {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>mealToDeleteId = docId;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>modal.style.display = 'flex';</p>
-<p class="p1"><span class="Apple-converted-space">        </span>}</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Hide delete confirmation modal</p>
-<p class="p1"><span class="Apple-converted-space">        </span>function hideDeleteModal() {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>modal.style.display = 'none';</p>
-<p class="p1"><span class="Apple-converted-space">            </span>mealToDeleteId = null;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>}</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>confirmDeleteBtn.addEventListener('click', () =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>if (mealToDeleteId) {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>deleteMeal(mealToDeleteId);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>hideDeleteModal();</p>
-<p class="p1"><span class="Apple-converted-space">            </span>}</p>
-<p class="p1"><span class="Apple-converted-space">        </span>});</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>cancelDeleteBtn.addEventListener('click', hideDeleteModal);</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Function to render the meals list</p>
-<p class="p1"><span class="Apple-converted-space">        </span>function renderMeals() {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const mealsList = document.getElementById('mealsList');</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const mealCountDisplay = document.getElementById('mealCount');</p>
-<p class="p1"><span class="Apple-converted-space">            </span>mealsList.innerHTML = '';</p>
-<p class="p1"><span class="Apple-converted-space">            </span>mealCountDisplay.textContent = `<span class="s1">סה</span>"<span class="s1">כ</span> <span class="s1">ארוחות</span>: ${meals.length}`;</p>
-<p class="p2"><span class="Apple-converted-space">            </span></p>
-<p class="p1"><span class="Apple-converted-space">            </span>if (meals.length === 0) {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>mealsList.innerHTML = '&lt;p class="text-center text-gray-500 mt-4"&gt;<span class="s1">עדיין</span> <span class="s1">לא</span> <span class="s1">הוספת</span> <span class="s1">ארוחות</span>. <span class="s1">התחל</span> <span class="s1">להוסיף</span>!&lt;/p&gt;';</p>
-<p class="p1"><span class="Apple-converted-space">            </span>}</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">            </span>meals.forEach(meal =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>const mealItem = document.createElement('div');</p>
-<p class="p1"><span class="Apple-converted-space">                </span>mealItem.className = 'bg-white rounded-xl shadow-md p-4 flex flex-col gap-2 relative';</p>
-<p class="p1"><span class="Apple-converted-space">                </span>mealItem.setAttribute('data-doc-id', meal.id);</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">                </span>mealItem.innerHTML = `</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div class="flex items-center gap-2"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-600"&gt;<span class="s1">שם</span>:&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="font-bold text-gray-800"&gt;${meal.foodName}&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div class="flex items-center gap-2"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-600"&gt;<span class="s1">קטגוריה</span>:&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-800"&gt;${meal.foodCategory || '<span class="s1">לא</span> <span class="s1">צוין</span>'}&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div class="flex items-center gap-2"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-600"&gt;<span class="s1">כמות</span>:&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-800"&gt;${meal.quantity}&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div class="flex items-center gap-2"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-600"&gt;<span class="s1">תאריך</span>:&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-800"&gt;${meal.mealDate}&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div class="flex items-center gap-2"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-600"&gt;<span class="s1">שעה</span>:&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-800"&gt;${meal.mealTime}&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div class="flex items-center gap-2"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-600"&gt;<span class="s1">מיקום</span>:&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-800"&gt;${meal.location}&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div class="flex items-center gap-2"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-600"&gt;<span class="s1">הערות</span> <span class="s1">תזונתיות</span>:&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span class="text-gray-800 text-sm"&gt;${meal.nutritionalNotes || '<span class="s1">אין</span>'}&lt;/span&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>`;</p>
-<p class="p2"><span class="Apple-converted-space">                </span></p>
-<p class="p1"><span class="Apple-converted-space">                </span>if (meal.image) {</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>const img = document.createElement('img');</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>img.src = meal.image;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>img.alt = `<span class="s1">תמונה</span> <span class="s1">של</span> ${meal.foodName}`;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>img.className = 'rounded-lg w-full mt-2 max-h-48 object-cover';</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>mealItem.appendChild(img);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>}</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">                </span>// Add edit and delete buttons</p>
-<p class="p1"><span class="Apple-converted-space">                </span>const buttonContainer = document.createElement('div');</p>
-<p class="p1"><span class="Apple-converted-space">                </span>buttonContainer.className = 'flex justify-end gap-2 mt-2';</p>
-<p class="p1"><span class="Apple-converted-space">                </span>const editBtn = document.createElement('button');</p>
-<p class="p1"><span class="Apple-converted-space">                </span>editBtn.innerHTML = '<span class="s1">ערוך</span>';</p>
-<p class="p1"><span class="Apple-converted-space">                </span>editBtn.className = 'bg-blue-500 text-white font-semibold py-1 px-3 rounded-md shadow-md hover:bg-blue-600 transition duration-300';</p>
-<p class="p1"><span class="Apple-converted-space">                </span>editBtn.onclick = () =&gt; editMeal(meal.id, meal);</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">                </span>const deleteBtn = document.createElement('button');</p>
-<p class="p1"><span class="Apple-converted-space">                </span>deleteBtn.innerHTML = '<span class="s1">מחק</span>';</p>
-<p class="p1"><span class="Apple-converted-space">                </span>deleteBtn.className = 'bg-red-500 text-white font-semibold py-1 px-3 rounded-md shadow-md hover:bg-red-600 transition duration-300';</p>
-<p class="p1"><span class="Apple-converted-space">                </span>deleteBtn.onclick = () =&gt; showDeleteModal(meal.id);</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">                </span>buttonContainer.appendChild(editBtn);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>buttonContainer.appendChild(deleteBtn);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>mealItem.appendChild(buttonContainer);</p>
-<p class="p2"><span class="Apple-converted-space">                </span></p>
-<p class="p1"><span class="Apple-converted-space">                </span>mealsList.appendChild(mealItem);</p>
-<p class="p1"><span class="Apple-converted-space">            </span>});</p>
-<p class="p1"><span class="Apple-converted-space">        </span>}</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Function to render the chart</p>
-<p class="p1"><span class="Apple-converted-space">        </span>function renderChart() {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const chartCanvas = document.getElementById('foodCategoryChart');</p>
-<p class="p1"><span class="Apple-converted-space">            </span>if (myChart) {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>myChart.destroy();</p>
-<p class="p1"><span class="Apple-converted-space">            </span>}</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">            </span>const categoryCounts = meals.reduce((acc, meal) =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>const category = meal.foodCategory || '<span class="s1">אחר</span>';</p>
-<p class="p1"><span class="Apple-converted-space">                </span>acc[category] = (acc[category] || 0) + 1;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>return acc;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>}, {});</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">            </span>const data = {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>labels: Object.keys(categoryCounts),</p>
-<p class="p1"><span class="Apple-converted-space">                </span>datasets: [{</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>label: '<span class="s1">התפלגות</span> <span class="s1">לפי</span> <span class="s1">קטגוריות</span> <span class="s1">מזון</span>',</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>data: Object.values(categoryCounts),</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>backgroundColor: [</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>'rgba(255, 99, 132, 0.6)',</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>'rgba(54, 162, 235, 0.6)',</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>'rgba(255, 206, 86, 0.6)',</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>'rgba(75, 192, 192, 0.6)',</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>'rgba(153, 102, 255, 0.6)',</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>'rgba(255, 159, 64, 0.6)'</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>],</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>borderColor: [</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>'rgba(255, 99, 132, 1)',</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>'rgba(54, 162, 235, 1)',</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>'rgba(255, 206, 86, 1)',</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>'rgba(75, 192, 192, 1)',</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>'rgba(153, 102, 255, 1)',</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>'rgba(255, 159, 64, 1)'</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>],</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>borderWidth: 1</p>
-<p class="p1"><span class="Apple-converted-space">                </span>}]</p>
-<p class="p1"><span class="Apple-converted-space">            </span>};</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">            </span>const config = {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>type: 'pie',</p>
-<p class="p1"><span class="Apple-converted-space">                </span>data: data,</p>
-<p class="p1"><span class="Apple-converted-space">                </span>options: {</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>responsive: true,</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>plugins: {</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>legend: {</p>
-<p class="p1"><span class="Apple-converted-space">                            </span>position: 'top',</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>},</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>title: {</p>
-<p class="p1"><span class="Apple-converted-space">                            </span>display: true,</p>
-<p class="p1"><span class="Apple-converted-space">                            </span>text: '<span class="s1">התפלגות</span> <span class="s1">קטגוריות</span> <span class="s1">מזון</span>'</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>}</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>}</p>
-<p class="p1"><span class="Apple-converted-space">                </span>},</p>
-<p class="p1"><span class="Apple-converted-space">            </span>};</p>
-<p class="p2"><span class="Apple-converted-space">            </span></p>
-<p class="p1"><span class="Apple-converted-space">            </span>myChart = new Chart(chartCanvas, config);</p>
-<p class="p1"><span class="Apple-converted-space">        </span>}</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Initialize Firebase and listen for changes</p>
-<p class="p1"><span class="Apple-converted-space">        </span>window.onload = async function() {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>if (!firebaseConfig || Object.keys(firebaseConfig).length === 0) {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>console.error("Firebase config is missing. Please check the environment variables.");</p>
-<p class="p1"><span class="Apple-converted-space">                </span>showMessage("<span class="s1">שגיאה</span>: <span class="s1">הגדרות</span> Firebase <span class="s1">חסרות</span>. <span class="s1">אנא</span> <span class="s1">צור</span> <span class="s1">קשר</span> <span class="s1">עם</span> <span class="s1">התמיכה</span>.", 'error');</p>
-<p class="p1"><span class="Apple-converted-space">                </span>return;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>}</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">            </span>const loadingMessage = document.getElementById('loadingMessage');</p>
-<p class="p1"><span class="Apple-converted-space">            </span>loadingMessage.classList.remove('hidden');</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">            </span>try {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>const app = initializeApp(firebaseConfig);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>db = getFirestore(app);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>auth = getAuth(app);</p>
-<p class="p2"><span class="Apple-converted-space">                </span></p>
-<p class="p1"><span class="Apple-converted-space">                </span>// Sign in with the provided custom token or anonymously</p>
-<p class="p1"><span class="Apple-converted-space">                </span>if (initialAuthToken) {</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>await signInWithCustomToken(auth, initialAuthToken);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>} else {</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>await signInAnonymously(auth);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>}</p>
-<p class="p2"><span class="Apple-converted-space">                </span></p>
-<p class="p1"><span class="Apple-converted-space">                </span>auth.onAuthStateChanged(async (user) =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>if (user) {</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>userId = user.uid;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>document.getElementById('userIdDisplay').textContent = `<span class="s1">מזהה</span> <span class="s1">משתמש</span>: ${userId}`;</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>const mealsCollectionRef = collection(db, `artifacts/${appId}/users/${userId}/meals`);</p>
-<p class="p2"><span class="Apple-converted-space">                        </span></p>
-<p class="p1"><span class="Apple-converted-space">                        </span>// Real-time listener for meals</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>onSnapshot(mealsCollectionRef, (snapshot) =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">                            </span>meals = snapshot.docs.map(doc =&gt; ({ id: doc.id, ...doc.data() }));</p>
-<p class="p1"><span class="Apple-converted-space">                            </span>renderMeals();</p>
-<p class="p1"><span class="Apple-converted-space">                            </span>renderChart();</p>
-<p class="p1"><span class="Apple-converted-space">                            </span>loadingMessage.classList.add('hidden');</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>}, (error) =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">                            </span>console.error("Error fetching data from Firestore:", error);</p>
-<p class="p1"><span class="Apple-converted-space">                            </span>showMessage("<span class="s1">שגיאה</span> <span class="s1">בטעינת</span> <span class="s1">הנתונים</span>.", 'error');</p>
-<p class="p1"><span class="Apple-converted-space">                            </span>loadingMessage.classList.add('hidden');</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>});</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>} else {</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>console.log("No user signed in.");</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>showMessage("<span class="s1">שגיאה</span> <span class="s1">בהתחברות</span>. <span class="s1">אנא</span> <span class="s1">רענן</span> <span class="s1">את</span> <span class="s1">העמוד</span>.", 'error');</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>loadingMessage.classList.add('hidden');</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>}</p>
-<p class="p1"><span class="Apple-converted-space">                </span>});</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">            </span>} catch (error) {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>console.error("Error initializing Firebase:", error);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>showMessage("<span class="s1">שגיאה</span> <span class="s1">באתחול</span> <span class="s1">האפליקציה</span>.", 'error');</p>
-<p class="p1"><span class="Apple-converted-space">                </span>loadingMessage.classList.add('hidden');</p>
-<p class="p1"><span class="Apple-converted-space">            </span>}</p>
-<p class="p1"><span class="Apple-converted-space">        </span>}</p>
-<p class="p2"><span class="Apple-converted-space">        </span></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Handle form submission</p>
-<p class="p1"><span class="Apple-converted-space">        </span>const mealForm = document.getElementById('mealForm');</p>
-<p class="p1"><span class="Apple-converted-space">        </span>mealForm.addEventListener('submit', async (e) =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>e.preventDefault();</p>
-<p class="p2"><span class="Apple-converted-space">            </span></p>
-<p class="p1"><span class="Apple-converted-space">            </span>const foodName = document.getElementById('foodName').value;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const quantity = document.getElementById('quantity').value;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const mealDate = document.getElementById('mealDate').value;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const mealTime = document.getElementById('mealTime').value;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const location = document.getElementById('location').value;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const foodCategory = document.getElementById('foodCategory').value;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const nutritionalNotes = document.getElementById('nutritionalNotes').value;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const imageFile = document.getElementById('imageUpload').files[0];</p>
-<p class="p2"><span class="Apple-converted-space">            </span></p>
-<p class="p1"><span class="Apple-converted-space">            </span>let imageData = null;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">            </span>const processAndSave = async (image) =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>const newMeal = {</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>foodName,</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>quantity: Number(quantity),</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>mealDate,</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>mealTime,</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>location,</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>foodCategory,</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>nutritionalNotes,</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>image,</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>createdAt: new Date().toISOString()</p>
-<p class="p1"><span class="Apple-converted-space">                </span>};</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">                </span>try {</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>await addDoc(collection(db, `artifacts/${appId}/users/${userId}/meals`), newMeal);</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>showMessage("<span class="s1">הארוחה</span> <span class="s1">נוספה</span> <span class="s1">בהצלחה</span>!");</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>mealForm.reset();</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>document.getElementById('imagePreviewContainer').classList.add('hidden');</p>
-<p class="p1"><span class="Apple-converted-space">                </span>} catch (error) {</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>console.error("Error adding document: ", error);</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>showMessage("<span class="s1">שגיאה</span> <span class="s1">בהוספת</span> <span class="s1">הארוחה</span>.", 'error');</p>
-<p class="p1"><span class="Apple-converted-space">                </span>}</p>
-<p class="p1"><span class="Apple-converted-space">            </span>};</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">            </span>if (imageFile) {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>const reader = new FileReader();</p>
-<p class="p1"><span class="Apple-converted-space">                </span>reader.onload = (event) =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>imageData = event.target.result;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>processAndSave(imageData);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>};</p>
-<p class="p1"><span class="Apple-converted-space">                </span>reader.readAsDataURL(imageFile);</p>
-<p class="p1"><span class="Apple-converted-space">            </span>} else {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>processAndSave(imageData);</p>
-<p class="p1"><span class="Apple-converted-space">            </span>}</p>
-<p class="p1"><span class="Apple-converted-space">        </span>});</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Handle meal editing</p>
-<p class="p1"><span class="Apple-converted-space">        </span>async function editMeal(docId, currentMeal) {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const newFoodName = prompt("<span class="s1">ערוך</span> <span class="s1">את</span> <span class="s1">שם</span> <span class="s1">האוכל</span>:", currentMeal.foodName);</p>
-<p class="p1"><span class="Apple-converted-space">            </span>if (newFoodName !== null) {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>try {</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>const mealDocRef = doc(db, `artifacts/${appId}/users/${userId}/meals`, docId);</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>await updateDoc(mealDocRef, {</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>foodName: newFoodName,</p>
-<p class="p1"><span class="Apple-converted-space">                        </span>// Add more fields to edit as needed</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>});</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>showMessage("<span class="s1">הארוחה</span> <span class="s1">עודכנה</span> <span class="s1">בהצלחה</span>!");</p>
-<p class="p1"><span class="Apple-converted-space">                </span>} catch (error) {</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>console.error("Error updating document: ", error);</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>showMessage("<span class="s1">שגיאה</span> <span class="s1">בעדכון</span> <span class="s1">הארוחה</span>.", 'error');</p>
-<p class="p1"><span class="Apple-converted-space">                </span>}</p>
-<p class="p1"><span class="Apple-converted-space">            </span>}</p>
-<p class="p1"><span class="Apple-converted-space">        </span>}</p>
-<p class="p2"><span class="Apple-converted-space">        </span></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Handle meal deletion</p>
-<p class="p1"><span class="Apple-converted-space">        </span>async function deleteMeal(docId) {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>try {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>const mealDocRef = doc(db, `artifacts/${appId}/users/${userId}/meals`, docId);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>await deleteDoc(mealDocRef);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>showMessage("<span class="s1">הארוחה</span> <span class="s1">נמחקה</span> <span class="s1">בהצלחה</span>!");</p>
-<p class="p1"><span class="Apple-converted-space">            </span>} catch (error) {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>console.error("Error removing document: ", error);</p>
-<p class="p1"><span class="Apple-converted-space">                </span>showMessage("<span class="s1">שגיאה</span> <span class="s1">במחיקת</span> <span class="s1">הארוחה</span>.", 'error');</p>
-<p class="p1"><span class="Apple-converted-space">            </span>}</p>
-<p class="p1"><span class="Apple-converted-space">        </span>}</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Function to export data</p>
-<p class="p1"><span class="Apple-converted-space">        </span>document.getElementById('exportBtn').addEventListener('click', () =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const dataStr = JSON.stringify(meals, null, 2);</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const blob = new Blob([dataStr], { type: 'application/json' });</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const url = URL.createObjectURL(blob);</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const a = document.createElement('a');</p>
-<p class="p1"><span class="Apple-converted-space">            </span>a.href = url;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>a.download = 'food_tracker_data.json';</p>
-<p class="p1"><span class="Apple-converted-space">            </span>a.click();</p>
-<p class="p1"><span class="Apple-converted-space">            </span>URL.revokeObjectURL(url);</p>
-<p class="p1"><span class="Apple-converted-space">            </span>showMessage("<span class="s1">הנתונים</span> <span class="s1">יוצאו</span> <span class="s1">בהצלחה</span>!");</p>
-<p class="p1"><span class="Apple-converted-space">        </span>});</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>// Handle image preview</p>
-<p class="p1"><span class="Apple-converted-space">        </span>document.getElementById('imageUpload').addEventListener('change', (e) =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const file = e.target.files[0];</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const imagePreview = document.getElementById('imagePreview');</p>
-<p class="p1"><span class="Apple-converted-space">            </span>const imagePreviewContainer = document.getElementById('imagePreviewContainer');</p>
-<p class="p1"><span class="Apple-converted-space">            </span>if (file) {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>const reader = new FileReader();</p>
-<p class="p1"><span class="Apple-converted-space">                </span>reader.onload = (event) =&gt; {</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>imagePreview.src = event.target.result;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>imagePreviewContainer.classList.remove('hidden');</p>
-<p class="p1"><span class="Apple-converted-space">                </span>};</p>
-<p class="p1"><span class="Apple-converted-space">                </span>reader.readAsDataURL(file);</p>
-<p class="p1"><span class="Apple-converted-space">            </span>} else {</p>
-<p class="p1"><span class="Apple-converted-space">                </span>imagePreviewContainer.classList.add('hidden');</p>
-<p class="p1"><span class="Apple-converted-space">                </span>imagePreview.src = '#';</p>
-<p class="p1"><span class="Apple-converted-space">            </span>}</p>
-<p class="p1"><span class="Apple-converted-space">        </span>});</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/script&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;style&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>body {</p>
-<p class="p1"><span class="Apple-converted-space">            </span>font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>background-color: #f0f4f8;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>direction: rtl;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>}</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/style&gt;</p>
-<p class="p1">&lt;/head&gt;</p>
-<p class="p1">&lt;body class="p-4 flex flex-col items-center min-h-screen"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;!-- Message Box --&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div id="messageBox" class="p-3 rounded-md text-center shadow-md mb-4 hidden"&gt;&lt;/div&gt;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div class="max-w-md w-full bg-white rounded-xl shadow-lg p-6 mb-8"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;h1 class="text-3xl font-bold text-center text-gray-800 mb-6"&gt;<span class="s1">מעקב</span> <span class="s1">אחר</span> <span class="s1">ארוחות</span>&lt;/h1&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;p id="userIdDisplay" class="text-xs text-gray-500 text-center mb-4"&gt;&lt;/p&gt;</p>
-<p class="p2"><span class="Apple-converted-space">        </span></p>
-<p dir="rtl" class="p3"><span class="Apple-converted-space">        </span>&lt;!-- <span class="s1">טופס</span> <span class="s1">הוספת</span> <span class="s1">ארוחה</span> --&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;form id="mealForm" class="flex flex-col gap-4"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;label for="foodName" class="block text-sm font-medium text-gray-700"&gt;<span class="s1">מה</span> <span class="s1">אכלת</span>?&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;input type="text" id="foodName" name="foodName" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
-<p class="p2"><span class="Apple-converted-space">            </span></p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;div class="flex gap-4"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;div class="flex-1"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;label for="quantity" class="block text-sm font-medium text-gray-700"&gt;<span class="s1">כמות</span>&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;input type="number" id="quantity" name="quantity" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;div class="flex-1"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;label for="mealDate" class="block text-sm font-medium text-gray-700"&gt;<span class="s1">תאריך</span>&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;input type="date" id="mealDate" name="mealDate" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;div class="flex-1"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;label for="mealTime" class="block text-sm font-medium text-gray-700"&gt;<span class="s1">שעה</span>&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;input type="time" id="mealTime" name="mealTime" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
-<p class="p2"><span class="Apple-converted-space">            </span></p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;label for="location" class="block text-sm font-medium text-gray-700"&gt;<span class="s1">מיקום</span>&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;input type="text" id="location" name="location" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;label for="foodCategory" class="block text-sm font-medium text-gray-700"&gt;<span class="s1">קטגוריה</span> (<span class="s1">חלבון</span>, <span class="s1">פחמימה</span>, <span class="s1">ירקות</span> <span class="s1">וכו</span>')&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;input type="text" id="foodCategory" name="foodCategory" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;label for="nutritionalNotes" class="block text-sm font-medium text-gray-700"&gt;<span class="s1">הערות</span> <span class="s1">תזונתיות</span> (<span class="s1">אופציונלי</span>)&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;textarea id="nutritionalNotes" name="nutritionalNotes" rows="2" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border"&gt;&lt;/textarea&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
-<p class="p2"><span class="Apple-converted-space">            </span></p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;label for="imageUpload" class="block text-sm font-medium text-gray-700"&gt;<span class="s1">הוסף</span> <span class="s1">תמונה</span>&lt;/label&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;input type="file" id="imageUpload" name="imageUpload" accept="image/*" class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;div id="imagePreviewContainer" class="mt-2 text-center hidden"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;p class="text-sm text-gray-500 mb-2"&gt;<span class="s1">תצוגה</span> <span class="s1">מקדימה</span>:&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                    </span>&lt;img id="imagePreview" src="#" alt="<span class="s1">תצוגה</span> <span class="s1">מקדימה</span> <span class="s1">של</span> <span class="s1">התמונה</span>" class="rounded-lg w-full max-h-48 object-cover"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-2 px-4 rounded-md shadow-md hover:bg-indigo-700 transition duration-300"&gt;<span class="s1">הוסף</span> <span class="s1">ארוחה</span>&lt;/button&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;/form&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;!-- Modal for delete confirmation --&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div id="modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center hidden"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;div class="bg-white rounded-lg p-6 shadow-xl w-80 text-center"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;h3 class="text-lg font-bold mb-4"&gt;<span class="s1">האם</span> <span class="s1">אתה</span> <span class="s1">בטוח</span>?&lt;/h3&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;p class="mb-4"&gt;<span class="s1">הפעולה</span> <span class="s1">הזו</span> <span class="s1">תמחק</span> <span class="s1">את</span> <span class="s1">הארוחה</span> <span class="s1">לצמיתות</span>.&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;div class="flex justify-center gap-4"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;button id="confirmDeleteBtn" class="bg-red-500 text-white font-semibold py-2 px-4 rounded-md hover:bg-red-600 transition duration-300"&gt;<span class="s1">מחק</span>&lt;/button&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;button id="cancelDeleteBtn" class="bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded-md hover:bg-gray-400 transition duration-300"&gt;<span class="s1">בטל</span>&lt;/button&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
-<p class="p2"><br></p>
-<p dir="rtl" class="p4"><span class="s2"><span class="Apple-converted-space">    </span>&lt;!-- </span>תצוגת<span class="s2"> </span>הארוחות<span class="s2"> </span>והנתונים<span class="s2"> --&gt;</span></p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;div class="max-w-md w-full"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;div id="loadingMessage" class="hidden text-center text-gray-500 mt-4"&gt;<span class="s1">טוען</span> <span class="s1">נתונים</span>...&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;div class="flex justify-between items-center mb-4"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;div id="summary" class="bg-white rounded-xl shadow-lg p-4 flex-1 text-center text-gray-800"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;h2 class="text-xl font-bold"&gt;<span class="s1">נתוני</span> <span class="s1">הארוחות</span> <span class="s1">שלי</span>&lt;/h2&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;p id="mealCount" class="text-lg mt-2"&gt;<span class="s1">סה</span>"<span class="s1">כ</span> <span class="s1">ארוחות</span>: 0&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">                </span>&lt;button id="exportBtn" class="mt-4 bg-gray-500 text-white font-semibold py-2 px-4 rounded-md hover:bg-gray-600 transition duration-300 w-full"&gt;<span class="s1">ייצא</span> <span class="s1">נתונים</span>&lt;/button&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
-<p class="p2"><br></p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;div class="bg-white rounded-xl shadow-lg p-4 mb-6"&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;h2 class="text-xl font-bold text-center text-gray-800 mb-4"&gt;<span class="s1">התפלגות</span> <span class="s1">תזונתית</span>&lt;/h2&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;canvas id="foodCategoryChart"&gt;&lt;/canvas&gt;</p>
-<p class="p1"><span class="Apple-converted-space">            </span>&lt;p class="text-xs text-gray-500 mt-2 text-center"&gt;<span class="s1">התרשים</span> <span class="s1">מבוסס</span> <span class="s1">על</span> <span class="s1">הקטגוריות</span> <span class="s1">שהזנת</span>.&lt;/p&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
-<p class="p2"><span class="Apple-converted-space">        </span></p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;div id="mealsList" class="flex flex-col gap-4"&gt;</p>
-<p dir="rtl" class="p3"><span class="Apple-converted-space">            </span>&lt;!-- <span class="s1">כאן</span> <span class="s1">יוצגו</span> <span class="s1">הארוחות</span> --&gt;</p>
-<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
-<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
-<p class="p1">&lt;/body&gt;</p>
-<p class="p1">&lt;/html&gt;</p>
+<body class="p-4 flex flex-col items-center min-h-screen">
+    <!-- תיבת הודעות - מציגה אישור או שגיאות -->
+    <div id="messageBox" class="p-3 rounded-md text-center shadow-md mb-4 hidden"></div>
+
+    <div class="max-w-md w-full bg-white rounded-xl shadow-lg p-6 mb-8">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">מעקב אחר ארוחות</h1>
+        
+        <!-- טופס הוספת ארוחה -->
+        <form id="mealForm" class="flex flex-col gap-4">
+            <div>
+                <label for="foodName" class="block text-sm font-medium text-gray-700">מה אכלת?</label>
+                <input type="text" id="foodName" name="foodName" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+            </div>
+            <div class="flex gap-4">
+                <div class="flex-1">
+                    <label for="quantity" class="block text-sm font-medium text-gray-700">כמות</label>
+                    <input type="number" id="quantity" name="quantity" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                </div>
+                <div class="flex-1">
+                    <label for="mealDate" class="block text-sm font-medium text-gray-700">תאריך</label>
+                    <input type="date" id="mealDate" name="mealDate" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                </div>
+                <div class="flex-1">
+                    <label for="mealTime" class="block text-sm font-medium text-gray-700">שעה</label>
+                    <input type="time" id="mealTime" name="mealTime" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                </div>
+            </div>
+            <div>
+                <label for="location" class="block text-sm font-medium text-gray-700">מיקום</label>
+                <input type="text" id="location" name="location" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+            </div>
+            <div>
+                <label for="foodCategory" class="block text-sm font-medium text-gray-700">קטגוריה (חלבון, פחמימה, ירקות וכו')</label>
+                <input type="text" id="foodCategory" name="foodCategory" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+            </div>
+            <div>
+                <label for="nutritionalNotes" class="block text-sm font-medium text-gray-700">הערות תזונתיות (אופציונלי)</label>
+                <textarea id="nutritionalNotes" name="nutritionalNotes" rows="2" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border"></textarea>
+            </div>
+            <div>
+                <label for="imageUpload" class="block text-sm font-medium text-gray-700">הוסף תמונה</label>
+                <input type="file" id="imageUpload" name="imageUpload" accept="image/*" class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                <div id="imagePreviewContainer" class="mt-2 text-center hidden">
+                    <p class="text-sm text-gray-500 mb-2">תצוגה מקדימה:</p>
+                    <img id="imagePreview" src="#" alt="תצוגה מקדימה של התמונה" class="rounded-lg w-full max-h-48 object-cover">
+                </div>
+            </div>
+            <button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-2 px-4 rounded-md shadow-md hover:bg-indigo-700 transition duration-300">הוסף ארוחה</button>
+        </form>
+    </div>
+
+    <!-- Modal for delete confirmation -->
+    <div id="modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-lg p-6 shadow-xl w-80 text-center">
+            <h3 class="text-lg font-bold mb-4">האם אתה בטוח?</h3>
+            <p class="mb-4">הפעולה הזו תמחק את הארוחה לצמיתות.</p>
+            <div class="flex justify-center gap-4">
+                <button id="confirmDeleteBtn" class="bg-red-500 text-white font-semibold py-2 px-4 rounded-md hover:bg-red-600 transition duration-300">מחק</button>
+                <button id="cancelDeleteBtn" class="bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded-md hover:bg-gray-400 transition duration-300">בטל</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- תצוגת הארוחות והנתונים -->
+    <div class="max-w-md w-full">
+        <div class="flex justify-between items-center mb-4">
+            <div id="summary" class="bg-white rounded-xl shadow-lg p-4 flex-1 text-center text-gray-800">
+                <h2 class="text-xl font-bold">נתוני הארוחות שלי</h2>
+                <p id="mealCount" class="text-lg mt-2">סה"כ ארוחות: 0</p>
+                <button id="exportBtn" class="mt-4 bg-gray-500 text-white font-semibold py-2 px-4 rounded-md hover:bg-gray-600 transition duration-300 w-full">ייצא נתונים</button>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl shadow-lg p-4 mb-6">
+            <h2 class="text-xl font-bold text-center text-gray-800 mb-4">התפלגות תזונתית</h2>
+            <canvas id="foodCategoryChart"></canvas>
+            <p class="text-xs text-gray-500 mt-2 text-center">התרשים מבוסס על הקטגוריות שהזנת.</p>
+        </div>
+        <div id="mealsList" class="flex flex-col gap-4">
+            <!-- כאן יוצגו הארוחות -->
+        </div>
+    </div>
+    
+    <script>
+        let meals = [];
+        let myChart;
+
+        // Message box and modal elements
+        const messageBox = document.getElementById('messageBox');
+        const modal = document.getElementById('modal');
+        const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+        const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+        let mealToDeleteId = null;
+
+        // מציג הודעה למשתמש
+        function showMessage(message, type = 'success') {
+            messageBox.textContent = message;
+            messageBox.className = `p-3 rounded-md text-center shadow-md mb-4 ${type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`;
+            messageBox.style.display = 'block';
+            setTimeout(() => {
+                messageBox.style.display = 'none';
+            }, 3000);
+        }
+
+        // מציג את חלון האישור למחיקה
+        function showDeleteModal(id) {
+            mealToDeleteId = id;
+            modal.style.display = 'flex';
+        }
+
+        // מסתיר את חלון האישור
+        function hideDeleteModal() {
+            modal.style.display = 'none';
+            mealToDeleteId = null;
+        }
+
+        confirmDeleteBtn.addEventListener('click', () => {
+            if (mealToDeleteId) {
+                deleteMeal(mealToDeleteId);
+                hideDeleteModal();
+            }
+        });
+
+        cancelDeleteBtn.addEventListener('click', hideDeleteModal);
+
+        // שמירת הארוחות ל-localStorage
+        function saveMeals() {
+            try {
+                localStorage.setItem('food_tracker_meals', JSON.stringify(meals));
+                console.log('Meals saved to local storage.');
+            } catch (error) {
+                console.error('Error saving to local storage:', error);
+                showMessage('שגיאה בשמירת הנתונים.', 'error');
+            }
+        }
+
+        // טעינת הארוחות מ-localStorage
+        function loadMeals() {
+            try {
+                const storedMeals = localStorage.getItem('food_tracker_meals');
+                if (storedMeals) {
+                    meals = JSON.parse(storedMeals);
+                } else {
+                    meals = [];
+                }
+                renderMeals();
+                renderChart();
+            } catch (error) {
+                console.error('Error loading from local storage:', error);
+                showMessage('שגיאה בטעינת הנתונים.', 'error');
+            }
+        }
+
+        // פונקציה לרינדור רשימת הארוחות
+        function renderMeals() {
+            const mealsList = document.getElementById('mealsList');
+            const mealCountDisplay = document.getElementById('mealCount');
+            mealsList.innerHTML = '';
+            mealCountDisplay.textContent = `סה"כ ארוחות: ${meals.length}`;
+            
+            if (meals.length === 0) {
+                mealsList.innerHTML = '<p class="text-center text-gray-500 mt-4">עדיין לא הוספת ארוחות. התחל להוסיף!</p>';
+            }
+
+            meals.forEach(meal => {
+                const mealItem = document.createElement('div');
+                mealItem.className = 'bg-white rounded-xl shadow-md p-4 flex flex-col gap-2 relative';
+                mealItem.setAttribute('data-id', meal.id);
+
+                mealItem.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-600">שם:</span>
+                        <span class="font-bold text-gray-800">${meal.foodName}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-600">קטגוריה:</span>
+                        <span class="text-gray-800">${meal.foodCategory || 'לא צוין'}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-600">כמות:</span>
+                        <span class="text-gray-800">${meal.quantity}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-600">תאריך:</span>
+                        <span class="text-gray-800">${meal.mealDate}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-600">שעה:</span>
+                        <span class="text-gray-800">${meal.mealTime}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-600">מיקום:</span>
+                        <span class="text-gray-800">${meal.location}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-600">הערות תזונתיות:</span>
+                        <span class="text-gray-800 text-sm">${meal.nutritionalNotes || 'אין'}</span>
+                    </div>
+                `;
+                
+                if (meal.image) {
+                    const img = document.createElement('img');
+                    img.src = meal.image;
+                    img.alt = `תמונה של ${meal.foodName}`;
+                    img.className = 'rounded-lg w-full mt-2 max-h-48 object-cover';
+                    mealItem.appendChild(img);
+                }
+
+                // הוספת כפתורי עריכה ומחיקה
+                const buttonContainer = document.createElement('div');
+                buttonContainer.className = 'flex justify-end gap-2 mt-2';
+                const editBtn = document.createElement('button');
+                editBtn.innerHTML = 'ערוך';
+                editBtn.className = 'bg-blue-500 text-white font-semibold py-1 px-3 rounded-md shadow-md hover:bg-blue-600 transition duration-300';
+                editBtn.onclick = () => editMeal(meal.id, meal);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.innerHTML = 'מחק';
+                deleteBtn.className = 'bg-red-500 text-white font-semibold py-1 px-3 rounded-md shadow-md hover:bg-red-600 transition duration-300';
+                deleteBtn.onclick = () => showDeleteModal(meal.id);
+
+                buttonContainer.appendChild(editBtn);
+                buttonContainer.appendChild(deleteBtn);
+                mealItem.appendChild(buttonContainer);
+                
+                mealsList.appendChild(mealItem);
+            });
+        }
+
+        // פונקציה לרינדור התרשים
+        function renderChart() {
+            const chartCanvas = document.getElementById('foodCategoryChart');
+            if (myChart) {
+                myChart.destroy();
+            }
+
+            const categoryCounts = meals.reduce((acc, meal) => {
+                const category = meal.foodCategory || 'אחר';
+                acc[category] = (acc[category] || 0) + 1;
+                return acc;
+            }, {});
+
+            const data = {
+                labels: Object.keys(categoryCounts),
+                datasets: [{
+                    label: 'התפלגות לפי קטגוריות מזון',
+                    data: Object.values(categoryCounts),
+                    backgroundColor: [
+                        'rgba(255, 99, 132, 0.6)',
+                        'rgba(54, 162, 235, 0.6)',
+                        'rgba(255, 206, 86, 0.6)',
+                        'rgba(75, 192, 192, 0.6)',
+                        'rgba(153, 102, 255, 0.6)',
+                        'rgba(255, 159, 64, 0.6)'
+                    ],
+                    borderColor: [
+                        'rgba(255, 99, 132, 1)',
+                        'rgba(54, 162, 235, 1)',
+                        'rgba(255, 206, 86, 1)',
+                        'rgba(75, 192, 192, 1)',
+                        'rgba(153, 102, 255, 1)',
+                        'rgba(255, 159, 64, 1)'
+                    ],
+                    borderWidth: 1
+                }]
+            };
+
+            const config = {
+                type: 'pie',
+                data: data,
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: 'התפלגות קטגוריות מזון'
+                        }
+                    }
+                },
+            };
+            
+            myChart = new Chart(chartCanvas, config);
+        }
+
+        // טוען את הנתונים כשהעמוד נטען
+        window.onload = loadMeals;
+        
+        // מטפל בשליחת הטופס
+        const mealForm = document.getElementById('mealForm');
+        mealForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const foodName = document.getElementById('foodName').value;
+            const quantity = document.getElementById('quantity').value;
+            const mealDate = document.getElementById('mealDate').value;
+            const mealTime = document.getElementById('mealTime').value;
+            const location = document.getElementById('location').value;
+            const foodCategory = document.getElementById('foodCategory').value;
+            const nutritionalNotes = document.getElementById('nutritionalNotes').value;
+            const imageFile = document.getElementById('imageUpload').files[0];
+            
+            let imageData = null;
+
+            const processAndSave = (image) => {
+                const newMeal = {
+                    id: Date.now().toString(), // יצירת מזהה ייחודי
+                    foodName,
+                    quantity: Number(quantity),
+                    mealDate,
+                    mealTime,
+                    location,
+                    foodCategory,
+                    nutritionalNotes,
+                    image,
+                    createdAt: new Date().toISOString()
+                };
+
+                meals.push(newMeal);
+                saveMeals();
+                renderMeals();
+                renderChart();
+                showMessage("הארוחה נוספה בהצלחה!");
+                mealForm.reset();
+                document.getElementById('imagePreviewContainer').classList.add('hidden');
+            };
+
+            if (imageFile) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    imageData = event.target.result;
+                    processAndSave(imageData);
+                };
+                reader.readAsDataURL(imageFile);
+            } else {
+                processAndSave(imageData);
+            }
+        });
+
+        // מטפל בעריכת ארוחה
+        function editMeal(id, currentMeal) {
+            const newFoodName = prompt("ערוך את שם האוכל:", currentMeal.foodName);
+            if (newFoodName !== null) {
+                const mealIndex = meals.findIndex(m => m.id === id);
+                if (mealIndex !== -1) {
+                    meals[mealIndex].foodName = newFoodName;
+                    saveMeals();
+                    renderMeals();
+                    showMessage("הארוחה עודכנה בהצלחה!");
+                }
+            }
+        }
+        
+        // מטפל במחיקת ארוחה
+        function deleteMeal(id) {
+            meals = meals.filter(meal => meal.id !== id);
+            saveMeals();
+            renderMeals();
+            renderChart();
+            showMessage("הארוחה נמחקה בהצלחה!");
+        }
+
+        // ייצוא הנתונים
+        document.getElementById('exportBtn').addEventListener('click', () => {
+            const dataStr = JSON.stringify(meals, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'food_tracker_data.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            showMessage("הנתונים יוצאו בהצלחה!");
+        });
+
+        // תצוגה מקדימה של תמונה
+        document.getElementById('imageUpload').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            const imagePreview = document.getElementById('imagePreview');
+            const imagePreviewContainer = document.getElementById('imagePreviewContainer');
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    imagePreview.src = event.target.result;
+                    imagePreviewContainer.classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            } else {
+                imagePreviewContainer.classList.add('hidden');
+                imagePreview.src = '#';
+            }
+        });
+    </script>
 </body>
 </html>
